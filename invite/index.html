@@ -76,7 +76,6 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
 </style>
 </head>
 <body>
-<div class="demo-bar">演示版 · 码池为模拟数据，交互流程为真实设计 · 正式版将接入后端</div>
 
 <header>
   <div class="kicker">Muse Invite Exchange</div>
@@ -166,87 +165,87 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
 
 <footer>
   Muse 邀请码互助站 · 用户自发互助，非官方站点<br>
-  奖励规则以 Muse 官方邀请页面为准 · 演示版数据保存在你的浏览器本地
+  奖励规则以 Muse 官方邀请页面为准 · 码池数据实时同步
 </footer>
 <div class="toast" id="toast"></div>
 
 <script>
-// ---- 演示数据层（正式版替换为后端 API）----
-const KEY='muse-invite-demo-v1';
-const seed=()=>({
-  pool:[
-    {code:'MUSE-DEMO-A7K2',from:'莲花池边',fails:0},
-    {code:'MUSE-DEMO-B3X9',from:'夜跑的人',fails:0},
-    {code:'MUSE-DEMO-C8M4',from:'匿名好心人',fails:1},
-    {code:'MUSE-DEMO-D5P1',from:'ping',fails:0},
-    {code:'MUSE-DEMO-E2R7',from:'早起的鸟',fails:0},
-    {code:'MUSE-DEMO-F6T3',from:'代码诗人',fails:0},
-  ],
-  helped:128,
-  board:{'莲花池边':23,'夜跑的人':18,'ping':15,'早起的鸟':11,'代码诗人':9,'匿名好心人':7},
-  feed:[
-    ['3 分钟前','一位新用户兑换成功，感谢「夜跑的人」的邀请码'],
-    ['11 分钟前','「代码诗人」向码池投放了 1 个邀请码'],
-    ['26 分钟前','一位新用户兑换成功，感谢「莲花池边」的邀请码'],
-    ['41 分钟前','一个失效码被标记下架，已自动补发'],
-    ['1 小时前','「ping」向码池投放了 1 个邀请码'],
-  ]
-});
-let db;
-try{db=JSON.parse(localStorage.getItem(KEY))||seed()}catch(e){db=seed()}
-const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const SB='https://vyrfglsmrdesqpxfctpy.supabase.co';
+const KEY='sb_publishable_EjBTtmWXJuCLNj9GC1CWxA_FXU-TIpM';
+const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
 const $=id=>document.getElementById(id);
 let current=null,timerInt=null;
-
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400)}
-function render(){
-  $('stat-pool').textContent=db.pool.length;
-  $('stat-helped').textContent=db.helped;
-  $('stat-contrib').textContent=Object.keys(db.board).length;
-  $('board').innerHTML=Object.entries(db.board).sort((a,b)=>b[1]-a[1]).slice(0,6)
-    .map(([n,c],i)=>`<li><span><span class="rank">${['🥇','🥈','🥉'][i]||(i+1)+'.'}</span>${n}</span><span class="cnt">${c} 次</span></li>`).join('');
-  $('feed').innerHTML=db.feed.slice(0,6).map(([t,s])=>`<li><time>${t}</time><span>${s}</span></li>`).join('');
+function ago(t){const m=Math.floor((Date.now()-t)/60000);if(m<1)return'刚刚';if(m<60)return m+' 分钟前';const h=Math.floor(m/60);if(h<24)return h+' 小时前';return Math.floor(h/24)+' 天前'}
+async function load(){
+  const r=await fetch(SB+'/rest/v1/state?id=eq.1&select=data',{headers:H});
+  const d=await r.json();return d[0].data;
 }
-function pushFeed(s){db.feed.unshift(['刚刚',s])}
-
-$('btn-claim').onclick=()=>{
+async function save(s){
+  await fetch(SB+'/rest/v1/state?id=eq.1',{method:'PATCH',headers:H,body:JSON.stringify({data:s})});
+}
+function prune(s){const now=Date.now();for(const[id,c]of Object.entries(s.claims))if(c.until<now)delete s.claims[id];
+  const locked=new Set(Object.values(s.claims).map(c=>c.code));return s.pool.filter(c=>!locked.has(c.code))}
+function feed(s,text){s.feed.unshift({t:Date.now(),text});s.feed=s.feed.slice(0,30)}
+async function render(){
+  try{
+    const s=await load();const avail=prune(s);
+    $('stat-pool').textContent=avail.length;
+    $('stat-helped').textContent=s.helped;
+    $('stat-contrib').textContent=Object.keys(s.board).length;
+    const board=Object.entries(s.board).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    $('board').innerHTML=board.length?board.map(([n,c],i)=>`<li><span><span class="rank">${['🥇','🥈','🥉'][i]||(i+1)+'.'}</span>${n}</span><span class="cnt">${c} 次</span></li>`).join(''):'<li>还没有贡献者，来做第一个 🌱</li>';
+    $('feed').innerHTML=s.feed.length?s.feed.slice(0,6).map(f=>`<li><time>${ago(f.t)}</time><span>${f.text}</span></li>`).join(''):'<li>暂无动态，码池等待第一批邀请码</li>';
+  }catch(e){toast('数据加载失败，请刷新重试')}
+}
+$('btn-claim').onclick=async()=>{
   $('msg-ok').classList.remove('show');$('msg-empty').classList.remove('show');
-  if(!db.pool.length){$('msg-empty').classList.add('show');return}
-  current=db.pool[Math.floor(Math.random()*db.pool.length)];
-  $('code-text').textContent=current.code;
+  const today=new Date().toISOString().slice(0,10);
+  const myKey='claim-'+today;
+  if(+(localStorage.getItem(myKey)||0)>=5){toast('今天领取次数已达上限，明天再来');return}
+  const s=await load();const avail=prune(s);
+  if(!avail.length){$('msg-empty').classList.add('show');render();return}
+  const pick=avail[Math.floor(Math.random()*avail.length)];
+  const claimId=crypto.randomUUID();
+  s.claims[claimId]={code:pick.code,from:pick.from,until:Date.now()+600000};
+  await save(s);
+  localStorage.setItem(myKey,+(localStorage.getItem(myKey)||0)+1);
+  current={code:pick.code,claimId};
+  $('code-text').textContent=pick.code;
   $('code-box').classList.add('show');$('feedback').classList.add('show');
   let sec=600;clearInterval(timerInt);
   const tick=()=>{$('code-timer').textContent=`已为你锁定 ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')} · 请尽快兑换后反馈`;if(--sec<0)clearInterval(timerInt)};
   tick();timerInt=setInterval(tick,1000);
   $('code-box').scrollIntoView({behavior:'smooth',block:'center'});
+  render();
 };
 $('btn-copy').onclick=async()=>{if(!current)return;await navigator.clipboard.writeText(current.code);toast('邀请码已复制，去兑换吧')};
-$('btn-ok').onclick=()=>{
+async function feedback(result){
   if(!current)return;
-  db.pool=db.pool.filter(c=>c!==current);db.helped++;
-  db.board[current.from]=(db.board[current.from]||0)+1;
-  pushFeed(`一位新用户兑换成功，感谢「${current.from}」的邀请码`);
+  const s=await load();const c=s.claims[current.claimId];
+  if(c){delete s.claims[current.claimId];
+    if(result==='ok'){s.pool=s.pool.filter(x=>x.code!==c.code);s.helped++;s.board[c.from]=(s.board[c.from]||0)+1;feed(s,`一位新用户兑换成功，感谢「${c.from}」的邀请码`)}
+    else{const item=s.pool.find(x=>x.code===c.code);if(item){item.fails=(item.fails||0)+1;if(item.fails>=2){s.pool=s.pool.filter(x=>x.code!==c.code);feed(s,'一个失效码被标记下架，已自动补发')}}}
+    await save(s);}
   current=null;clearInterval(timerInt);
+}
+$('btn-ok').onclick=async()=>{await feedback('ok');
   $('code-box').classList.remove('show');$('feedback').classList.remove('show');
-  $('msg-ok').classList.add('show');save();render();toast('互助成功 +1 🎉');
-};
-$('btn-bad').onclick=()=>{
-  if(!current)return;
-  current.fails++;
-  if(current.fails>=2){db.pool=db.pool.filter(c=>c!==current);pushFeed('一个失效码被标记下架，已自动补发')}
-  current=null;clearInterval(timerInt);save();render();
-  toast('已为你换一个新码');$('btn-claim').click();
-};
-$('btn-submit').onclick=()=>{
+  $('msg-ok').classList.add('show');render();toast('互助成功 +1 🎉')};
+$('btn-bad').onclick=async()=>{await feedback('bad');toast('已为你换一个新码');$('btn-claim').click()};
+$('btn-submit').onclick=async()=>{
   const code=$('input-code').value.trim().toUpperCase();
   const name=$('input-name').value.trim()||'匿名好心人';
   $('msg-submitted').classList.remove('show');$('msg-invalid').classList.remove('show');
-  if(code.length<6||db.pool.some(c=>c.code===code)){$('msg-invalid').classList.add('show');return}
-  db.pool.push({code,from:name,fails:0});
-  if(!(name in db.board))db.board[name]=0;
-  pushFeed(`「${name}」向码池投放了 1 个邀请码`);
+  if(code.length<6||!/^[A-Z0-9\-_]+$/.test(code)){$('msg-invalid').textContent='邀请码格式不正确，检查一下再投。';$('msg-invalid').classList.add('show');return}
+  const s=await load();
+  if(s.pool.some(x=>x.code===code)){$('msg-invalid').textContent='这个码已经在池子里了。';$('msg-invalid').classList.add('show');return}
+  s.pool.push({code,from:name,fails:0,at:Date.now()});
+  if(!(name in s.board))s.board[name]=0;
+  feed(s,`「${name}」向码池投放了 1 个邀请码`);
+  await save(s);
   $('input-code').value='';$('msg-submitted').classList.add('show');
-  save();render();toast('投放成功，感谢你 🌱');
+  render();toast('投放成功，感谢你 🌱');
 };
 const shareText=()=>`Muse 邀请码互助站：有码的放进来，没码的免费领一个。新用户 48 小时内兑换，别错过 👉 ${location.href}`;
 document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{
@@ -254,7 +253,7 @@ document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{
   if(k==='x')open('https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText()),'_blank');
   else{await navigator.clipboard.writeText(k==='copy'?shareText():location.href);toast(k==='copy'?'分享文案已复制':'链接已复制，发给朋友吧')}
 });
-save();render();
+render();setInterval(render,30000);
 </script>
 </body>
 </html>
