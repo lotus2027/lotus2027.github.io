@@ -95,6 +95,8 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
       <h2>🎁 领取<em>邀请码</em></h2>
       <p>点击领取，系统从码池随机发一个给你并锁定 10 分钟。兑换后请回来反馈结果，失效的码会被自动下架，并立刻给你补发。</p>
       <button class="btn primary" id="btn-claim">领取一个邀请码</button>
+      <div class="msg warn" id="gate-claim">🔒 先分享到推特（X）解锁领取——让更多有码的人看到，池子才有码发。
+        <button class="btn primary small" data-gate-share style="margin-top:14px">分享到推特并解锁</button></div>
       <div class="code-box" id="code-box">
         <div class="code" id="code-text"></div>
         <div class="timer" id="code-featured" style="display:none;color:var(--accent);font-weight:800">⭐ 站长重点推荐 · 优先发放</div><div class="timer" id="code-timer"></div>
@@ -114,6 +116,8 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
       <input id="input-code" placeholder="粘贴你的邀请码，如 MUSE-XXXX-XXXX" autocomplete="off">
       <input id="input-name" placeholder="你的昵称（上贡献榜用，可不填）" autocomplete="off" style="margin-top:12px;font-family:inherit">
       <button class="btn primary" id="btn-submit">投进码池</button>
+      <div class="msg warn" id="gate-submit">🔒 先分享到推特（X）解锁提交——把网站扩散出去，你的码才有人领。
+        <button class="btn primary small" data-gate-share style="margin-top:14px">分享到推特并解锁</button></div>
       <div class="msg ok" id="msg-submitted">已投进码池，感谢你！🙏 有人兑换成功时，你的贡献数会 +1。</div>
       <div class="msg warn" id="msg-invalid">这个码看起来不太对，或者已经在池子里了。检查一下再投。</div>
     </section>
@@ -198,7 +202,18 @@ async function render(){
     $('feed').innerHTML=s.feed.length?s.feed.slice(0,6).map(f=>`<li><time>${ago(f.t)}</time><span>${f.text}</span></li>`).join(''):'<li>暂无动态，码池等待第一批邀请码</li>';
   }catch(e){toast('数据加载失败，请刷新重试')}
 }
+const SHARE_KEY='shared-x-until';
+const unlocked=()=>Date.now()<+(localStorage.getItem(SHARE_KEY)||0);
+function shareToX(){
+  const text='Muse 邀请码互助，有码放进来，没码领一个！新用户 48 小时内兑换，别错过 👉 '+location.href+' #Muse #邀请码 #AI助手 #互助';
+  open('https://twitter.com/intent/tweet?text='+encodeURIComponent(text),'_blank');
+  localStorage.setItem(SHARE_KEY,Date.now()+24*3600*1000);
+  $('gate-claim').classList.remove('show');$('gate-submit').classList.remove('show');
+  toast('已解锁 24 小时，感谢分享 📣');
+}
+document.querySelectorAll('[data-gate-share]').forEach(b=>b.onclick=shareToX);
 $('btn-claim').onclick=async()=>{
+  if(!unlocked()){$('gate-claim').classList.add('show');$('gate-claim').scrollIntoView({behavior:'smooth',block:'center'});return}
   $('msg-ok').classList.remove('show');$('msg-empty').classList.remove('show');
   const today=new Date().toISOString().slice(0,10);
   const myKey='claim-'+today;
@@ -234,6 +249,7 @@ $('btn-ok').onclick=async()=>{await feedback('ok');
   $('msg-ok').classList.add('show');render();toast('互助成功 +1 🎉')};
 $('btn-bad').onclick=async()=>{await feedback('bad');toast('已为你换一个新码');$('btn-claim').click()};
 $('btn-submit').onclick=async()=>{
+  if(!unlocked()){$('gate-submit').classList.add('show');$('gate-submit').scrollIntoView({behavior:'smooth',block:'center'});return}
   const code=$('input-code').value.trim().toUpperCase();
   const name=$('input-name').value.trim()||'匿名好心人';
   $('msg-submitted').classList.remove('show');$('msg-invalid').classList.remove('show');
@@ -247,7 +263,7 @@ $('btn-submit').onclick=async()=>{
   $('input-code').value='';$('msg-submitted').classList.add('show');
   render();toast('投放成功，感谢你 🌱');
 };
-const shareText=()=>`Muse 邀请码互助站：有码的放进来，没码的免费领一个。新用户 48 小时内兑换，别错过 👉 ${location.href}`;
+const shareText=()=>`Muse 邀请码互助，有码放进来，没码领一个！新用户 48 小时内兑换，别错过 👉 ${location.href} #Muse #邀请码 #AI助手 #互助`;
 document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{
   const k=b.dataset.share;
   if(k==='x')open('https://twitter.com/intent/tweet?text='+encodeURIComponent(shareText()),'_blank');
