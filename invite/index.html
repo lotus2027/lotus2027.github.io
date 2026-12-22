@@ -81,7 +81,7 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
   <div class="kicker">Muse Invite Exchange</div>
   <h1>有码放进来<br>没码<em>领一个</em></h1>
   <p class="sub">Muse 邀请码互助站。新用户加入后 <b>48 小时内</b>可兑换邀请码——<br>
-  手里有闲置邀请码的，放进码池；刚注册找不到码的，免费领一个。<br><b>⭐ lucas 邀请码已入池，领取时优先发放</b></p>
+  手里有闲置邀请码的，放进码池；刚注册找不到码的，免费领一个。</p>
   <div class="stats">
     <div class="stat"><div class="num green" id="stat-pool">–</div><div class="lab">码池现有邀请码</div></div>
     <div class="stat"><div class="num" id="stat-helped">–</div><div class="lab">已成功互助次数</div></div>
@@ -99,7 +99,7 @@ footer{text-align:center;padding:5vh 6vw 8vh;color:rgba(245,241,232,.45);font-si
         <button class="btn primary small" data-gate-share style="margin-top:14px">分享到推特并解锁</button></div>
       <div class="code-box" id="code-box">
         <div class="code" id="code-text"></div>
-        <div class="timer" id="code-featured" style="display:none;color:var(--accent);font-weight:800">⭐ 站长重点推荐 · 优先发放</div><div class="timer" id="code-timer"></div>
+        <div class="timer" id="code-timer"></div>
         <button class="btn ghost small" id="btn-copy" style="margin-top:16px">复制邀请码</button>
       </div>
       <div class="feedback" id="feedback">
@@ -221,7 +221,7 @@ $('btn-claim').onclick=async()=>{
   await save(s);
   localStorage.setItem(myKey,+(localStorage.getItem(myKey)||0)+1);
   current={code:pick.code,claimId};
-  $('code-text').textContent=pick.code;$('code-featured').style.display=pick.featured?'block':'none';
+  $('code-text').textContent=pick.code;
   $('code-box').classList.add('show');$('feedback').classList.add('show');
   let sec=600;clearInterval(timerInt);
   const tick=()=>{$('code-timer').textContent=`已为你锁定 ${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')} · 请尽快兑换后反馈`;if(--sec<0)clearInterval(timerInt)};
